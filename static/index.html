@@ -2116,6 +2116,10 @@
         body_plan = 'wraith'; scale = 1.12; head_type = 'skull'; weapon_type = 'staff'; back_type = 'floating_runes'; locomotion = 'hover'; material_style = 'ethereal';
       } else if (/mech|robot|clockwork|automaton|drone|construct/.test(txt) || v.silhouette === 'construct') {
         body_plan = 'construct'; scale = 1.25; head_type = 'visor'; weapon_type = 'shield_spear'; back_type = 'thrusters'; locomotion = 'stomp'; material_style = 'metallic';
+      } else if (/swordsman|sword|blade|spellblade|paladin|samurai|knight|warden|warrior|duelist|gladiator|lancer/.test(txt)) {
+        body_plan = 'knight'; scale = 1.1; head_type = 'crest'; weapon_type = 'greatsword';
+        back_type = /magic|spell|rune|arcane|frost|fire|ice|flame|mana/.test(txt) ? 'floating_runes' : 'cape';
+        locomotion = 'stride'; material_style = 'metallic';
       } else if (/assassin|rogue|ninja|thief|shadow/.test(txt)) {
         body_plan = 'assassin'; scale = 0.90; head_type = 'hood'; weapon_type = 'daggers'; back_type = 'cape'; locomotion = 'prowl'; material_style = 'obsidian';
       } else if (/mage|wizard|sorcerer|pyro|cleric|monk/.test(txt) || unit.rng > 1) {
@@ -2143,6 +2147,10 @@
 
     function mapDnaToKayKit(unit, dna, side) {
       if (['avian', 'serpent', 'quadruped'].includes(dna.body_plan)) return null;
+      const txt = `${unit.name || ''} ${unit.archetype || ''}`.toLowerCase();
+      if (/swordsman|sword|blade|spellblade|paladin|samurai|warrior|duelist/.test(txt) && !/wizard|sorcerer/.test(txt)) {
+        return side === 'p2' && /skeleton|undead|bone/i.test(unit.name) ? 'Skeleton_Warrior' : 'Knight';
+      }
       if (dna.body_plan === 'wraith') return 'Skeleton_Mage';
       if (dna.body_plan === 'construct') return 'Skeleton_Warrior';
       if (dna.body_plan === 'golem') return 'Barbarian';
@@ -4770,8 +4778,26 @@
       updateLobbyPreview();
     };
 
+    function extractApiError(data, fallback) {
+      if (!data) return fallback;
+      if (typeof data.detail === 'string') return data.detail;
+      if (Array.isArray(data.detail) && data.detail.length) return data.detail[0].msg || fallback;
+      return fallback;
+    }
+
+    document.getElementById('forge-prompt').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); window.forgeCustomChampion(); }
+    });
+    document.getElementById('forge-prompt-p2').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); window.forgeP2Custom(); }
+    });
+
     window.forgeCustomChampion = async () => {
       const prompt = document.getElementById('forge-prompt').value.trim();
+      if (prompt.length < 3) {
+        window.showError('Describe your fighter in at least 3 characters.');
+        return;
+      }
       const btn = document.getElementById('forge-btn');
       btn.disabled = true; btn.textContent = 'FORGING...';
       window.hideError();
@@ -4781,7 +4807,7 @@
           body: JSON.stringify({ prompt }),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || 'Forge failed');
+        if (!res.ok) throw new Error(extractApiError(data, 'Forge failed'));
         state.selectedPreset = -1;
         state.p1Unit = data.unit; state.p1Cost = data.points_used;
         sfx.forge();
@@ -4804,6 +4830,10 @@
 
     window.forgeP2Custom = async () => {
       const prompt = document.getElementById('forge-prompt-p2').value.trim();
+      if (prompt.length < 3) {
+        window.showError('Describe Player 2 in at least 3 characters.');
+        return;
+      }
       const btn = document.getElementById('forge-btn-p2');
       btn.disabled = true; btn.textContent = 'FORGING...';
       window.hideError();
@@ -4813,7 +4843,7 @@
           body: JSON.stringify({ prompt }),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || 'P2 Forge failed');
+        if (!res.ok) throw new Error(extractApiError(data, 'P2 Forge failed'));
         state.p2Unit = data.unit; state.p2Cost = data.points_used;
         sfx.forge();
         updateLobbyPreview();

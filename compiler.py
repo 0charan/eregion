@@ -43,7 +43,8 @@ Strict Rules & Point Budget (MAX 100 POINTS):
   * "obsidian shadow wyrm" -> body_plan="serpent", scale=1.22, head_type="jaws", weapon_type="orb_ring", back_type="wings", locomotion="slither", material_style="obsidian", feature_note="undulating coiled wyrm, fanged jaws"
   * "clockwork lancer mech" -> body_plan="construct", scale=1.25, head_type="visor", weapon_type="shield_spear", back_type="thrusters", locomotion="stomp", material_style="metallic", feature_note="spinning gyro core, twin thrusters"
   * "phantom shadow assassin" -> body_plan="assassin", scale=0.90, head_type="hood", weapon_type="daggers", back_type="cape", locomotion="prowl", material_style="obsidian", feature_note="crouched stance, dual curved daggers"
-- Faithfully reflect the fantasy (e.g., an angry goose has high spd and slow/knockback; a stone golem has high hp and shield/heal)."""
+  * "a swordsman with long range magic" -> body_plan="knight", scale=1.08, head_type="crest", weapon_type="greatsword", back_type="floating_runes", locomotion="stride", material_style="metallic", feature_note="armored spellblade, orbiting runes"
+- Faithfully reflect the fantasy (e.g., an angry goose has high spd and slow/knockback; a stone golem has high hp and shield/heal; a magic swordsman ALWAYS uses body_plan="knight" with floating_runes, NOT body_plan="mage")."""
 
 RIVAL_THEMES = [
     "an obsidian wyrm that breathes searing ash",
@@ -181,6 +182,10 @@ def _enforce_visual_dna_keywords(
         updates.update(body_plan="wraith", head_type="skull", back_type="floating_runes", locomotion="hover", material_style="ethereal")
     elif any(k in txt for k in ("mech", "robot", "clockwork", "automaton", "turret", "drone", "cyborg", "construct")):
         updates.update(body_plan="construct", scale=max(1.18, updates["scale"]), head_type="visor", back_type="thrusters", locomotion="stomp", material_style="metallic")
+    elif any(k in txt for k in ("swordsman", "sword", "blade", "spellblade", "paladin", "samurai", "knight", "warrior", "fighter", "duelist", "gladiator", "fencer", "katana", "lancer", "warden")):
+        updates.update(body_plan="knight", head_type="crest", weapon_type="greatsword", locomotion="stride", material_style="metallic")
+        if any(m in txt for m in ("magic", "spell", "rune", "arcane", "frost", "fire", "ice", "flame", "mana", "enchant", "long range")):
+            updates["back_type"] = "floating_runes"
     elif any(k in txt for k in ("assassin", "rogue", "ninja", "thief", "shadow")):
         updates.update(body_plan="assassin", scale=min(0.95, updates["scale"]), head_type="hood", weapon_type="daggers", back_type="cape", locomotion="prowl")
     elif any(k in txt for k in ("mage", "wizard", "sorcerer", "pyro", "cleric", "monk", "warlock")):
