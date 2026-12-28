@@ -2,7 +2,11 @@
 
 > **AI-Forged 3D League Arena & Deterministic Auto-Battler** built for **Gemini 4 Sprints — Hyderabad Edition** *(Gaming Track)*.
 >
-> 🌐 **Live Demo (Cloud Run):** https://eregion-541514298905.asia-south1.run.app
+> 🌐 **Live Demo (Cloud Run):** https://eregion-541514298905.asia-south1.run.app  
+> 🎬 **Demo Video (YouTube):** https://youtu.be/20P2LSwUkHc
+
+[![Watch Eregion Demo on YouTube](docs/eregion-demo-thumb.jpg)](https://youtu.be/20P2LSwUkHc)
+*Click the banner above to watch the gameplay demo on YouTube.*
 
 Describe **any** fighter in plain English — *"an angry goose that steals speed"*, *"a colossal mossy stone golem"*, or *"an obsidian shadow wyrm"* — and **`gemini-3.5-flash-lite`** compiles your prompt into a balanced 100-point champion with custom **`VisualDNA`**, distinct 3D animations, signature skills, and a custom **Ultimate `[R]`**, then drops you straight into a multi-tiered 3D WebGL Colosseum.
 
