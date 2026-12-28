@@ -1,0 +1,85 @@
+{
+  "files": {
+    "characters/Knight.glb": {
+      "url": "/static/assets/kaykit/characters/Knight.glb",
+      "bytes": 3659532
+    },
+    "characters/Mage.glb": {
+      "url": "/static/assets/kaykit/characters/Mage.glb",
+      "bytes": 3589240
+    },
+    "characters/Rogue_Hooded.glb": {
+      "url": "/static/assets/kaykit/characters/Rogue_Hooded.glb",
+      "bytes": 3597652
+    },
+    "characters/Barbarian.glb": {
+      "url": "/static/assets/kaykit/characters/Barbarian.glb",
+      "bytes": 3613268
+    },
+    "textures/knight_texture.png": {
+      "url": "/static/assets/kaykit/textures/knight_texture.png",
+      "bytes": 14172
+    },
+    "textures/mage_texture.png": {
+      "url": "/static/assets/kaykit/textures/mage_texture.png",
+      "bytes": 16311
+    },
+    "textures/rogue_texture.png": {
+      "url": "/static/assets/kaykit/textures/rogue_texture.png",
+      "bytes": 16670
+    },
+    "textures/barbarian_texture.png": {
+      "url": "/static/assets/kaykit/textures/barbarian_texture.png",
+      "bytes": 15089
+    },
+    "characters/Skeleton_Warrior.glb": {
+      "url": "/static/assets/kaykit/characters/Skeleton_Warrior.glb",
+      "bytes": 4863620
+    },
+    "characters/Skeleton_Mage.glb": {
+      "url": "/static/assets/kaykit/characters/Skeleton_Mage.glb",
+      "bytes": 4761048
+    },
+    "characters/Skeleton_Rogue.glb": {
+      "url": "/static/assets/kaykit/characters/Skeleton_Rogue.glb",
+      "bytes": 4827024
+    },
+    "characters/Skeleton_Minion.glb": {
+      "url": "/static/assets/kaykit/characters/Skeleton_Minion.glb",
+      "bytes": 4814296
+    },
+    "textures/skeleton_texture.png": {
+      "url": "/static/assets/kaykit/textures/skeleton_texture.png",
+      "bytes": 17037
+    },
+    "dungeon/floor_tile_large.glb": {
+      "url": "/static/assets/kaykit/dungeon/floor_tile_large.glb",
+      "bytes": 28100
+    },
+    "dungeon/pillar_decorated.glb": {
+      "url": "/static/assets/kaykit/dungeon/pillar_decorated.glb",
+      "bytes": 62460
+    },
+    "dungeon/torch_mounted.glb": {
+      "url": "/static/assets/kaykit/dungeon/torch_mounted.glb",
+      "bytes": 33220
+    },
+    "dungeon/banner_red.glb": {
+      "url": "/static/assets/kaykit/dungeon/banner_red.glb",
+      "bytes": 24216
+    },
+    "dungeon/wall_arched.glb": {
+      "url": "/static/assets/kaykit/dungeon/wall_arched.glb",
+      "bytes": 69124
+    },
+    "dungeon/rubble_half.glb": {
+      "url": "/static/assets/kaykit/dungeon/rubble_half.glb",
+      "bytes": 38836
+    },
+    "textures/dungeon_texture.png": {
+      "url": "/static/assets/kaykit/textures/dungeon_texture.png",
+      "bytes": 15794
+    }
+  },
+  "total_bytes": 34076709
+}

@@ -1,0 +1,12 @@
+.env
+.venv
+__pycache__
+*.pyc
+.git
+tests
+scripts
+*.md
+*.fbx
+*.obj
+*.blend
+*.mtl
