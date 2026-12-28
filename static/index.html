@@ -938,7 +938,10 @@
       master: null,
       comp: null,
       ambientGain: null,
+      musicGain: null,
       ambientStarted: false,
+      musicStarted: false,
+      musicTimer: null,
       muted: false,
       unlocked: false,
     };
@@ -1001,6 +1004,113 @@
       });
     }
 
+    function startMusicScore() {
+      const ctx = audio.ctx;
+      if (!ctx || !audio.master || audio.musicStarted) return;
+      audio.musicStarted = true;
+      const mg = ctx.createGain();
+      mg.gain.setValueAtTime(audio.muted ? 0.0001 : 0.28, ctx.currentTime);
+      mg.connect(audio.master);
+      audio.musicGain = mg;
+
+      // D-Dorian / D-Minor Heroic Chord Progression (Dm -> Bb -> C -> A)
+      const CHORDS = [
+        [146.83, 220.00, 349.23], // Dm
+        [116.54, 174.61, 293.66], // Bb
+        [130.81, 196.00, 329.63], // C
+        [110.00, 164.81, 277.18], // A
+      ];
+      const LOBBY_HORN = [293.66, 0, 349.23, 392.00, 440.00, 0, 392.00, 349.23, 329.63, 0, 293.66, 329.63, 261.63, 0, 220.00, 0];
+      const BATTLE_OST = [146.83, 146.83, 174.61, 146.83, 196.00, 146.83, 220.00, 174.61];
+      const BATTLE_BRASS = [293.66, 0, 0, 349.23, 392.00, 0, 440.00, 0, 466.16, 0, 440.00, 392.00, 349.23, 0, 329.63, 0];
+
+      const scheduleMusicNote = (freq, when, dur, type, vol, cutoff, slideTo = 0) => {
+        if (!freq || audio.muted || ctx.state !== 'running') return;
+        const o = ctx.createOscillator();
+        const flt = ctx.createBiquadFilter();
+        const g = ctx.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(Math.max(25, freq), when);
+        if (slideTo > 0) o.frequency.exponentialRampToValueAtTime(Math.max(25, slideTo), when + dur);
+        flt.type = 'lowpass';
+        flt.frequency.setValueAtTime(cutoff, when);
+        g.gain.setValueAtTime(0.0001, when);
+        g.gain.linearRampToValueAtTime(Math.max(0.0002, vol), when + Math.min(0.08, dur * 0.25));
+        g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+        o.connect(flt); flt.connect(g); g.connect(mg);
+        o.start(when); o.stop(when + dur + 0.03);
+      };
+
+      const scheduleWarDrum = (when, heavy) => {
+        if (audio.muted || ctx.state !== 'running') return;
+        // Deep Taiko/Timpani body
+        scheduleMusicNote(heavy ? 112 : 88, when, heavy ? 0.34 : 0.2, 'sine', heavy ? 0.42 : 0.22, 240, 36);
+        // Subtle skin slap
+        const len = Math.floor(ctx.sampleRate * 0.09);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const ch = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / len);
+        const src = ctx.createBufferSource(); src.buffer = buf;
+        const flt = ctx.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.setValueAtTime(heavy ? 480 : 320, when);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(heavy ? 0.16 : 0.08, when);
+        g.gain.exponentialRampToValueAtTime(0.0001, when + 0.09);
+        src.connect(flt); flt.connect(g); g.connect(mg);
+        src.start(when); src.stop(when + 0.1);
+      };
+
+      let step = 0;
+      let nextTime = ctx.currentTime + 0.05;
+      const STEP_DUR = 0.25; // 120 BPM eighth notes
+
+      audio.musicTimer = window.setInterval(() => {
+        if (!audio.ctx || audio.ctx.state !== 'running') return;
+        const horizon = audio.ctx.currentTime + 0.38;
+        if (nextTime < audio.ctx.currentTime - 0.5) nextTime = audio.ctx.currentTime + 0.04;
+
+        while (nextTime < horizon) {
+          const inBattle = ['vs_splash', 'biome_intro', 'countdown', 'combat', 'tft_playing'].includes(state.phase);
+          const barIdx = Math.floor(step / 8) % CHORDS.length;
+          const stepInBar = step % 8;
+          const chord = CHORDS[barIdx];
+
+          // Swell low sweeping orchestral string pads on downbeats
+          if (stepInBar === 0) {
+            chord.forEach((f, ci) => {
+              scheduleMusicNote(f, nextTime, 1.95, ci === 0 ? 'sawtooth' : 'triangle', inBattle ? 0.11 : 0.14, inBattle ? 680 : 540);
+            });
+          }
+
+          if (inBattle) {
+            // Driving Helm's-Deep style Taiko war drum pattern: DUM . d DUM DUM . DUM d
+            if ([0, 3, 4, 6].includes(stepInBar)) scheduleWarDrum(nextTime, true);
+            else if (stepInBar === 2 || stepInBar === 7) scheduleWarDrum(nextTime, false);
+
+            // Low cello/viola ostinato
+            const ostFreq = BATTLE_OST[stepInBar] * (barIdx === 1 ? 0.89 : barIdx === 2 ? 0.94 : 1.0);
+            scheduleMusicNote(ostFreq, nextTime, 0.22, 'sawtooth', 0.15, state.ringActive ? 980 : 760);
+
+            // Heroic Brass Horn fanfare (octaves/fifths)
+            const br = BATTLE_BRASS[step % BATTLE_BRASS.length];
+            if (br > 0) {
+              scheduleMusicNote(br, nextTime, 0.48, 'sawtooth', 0.14, 1100);
+              scheduleMusicNote(br * 1.5, nextTime, 0.48, 'triangle', 0.08, 1200);
+            }
+          } else {
+            // Noble Lobby / Draft Horn motif over strings
+            const hb = LOBBY_HORN[step % LOBBY_HORN.length];
+            if (hb > 0 && step % 2 === 0) {
+              scheduleMusicNote(hb, nextTime, 0.72, 'triangle', 0.12, 820);
+              scheduleMusicNote(hb * 0.5, nextTime, 0.72, 'sine', 0.08, 600);
+            }
+          }
+
+          step++;
+          nextTime += STEP_DUR;
+        }
+      }, 120);
+    }
+
     async function unlockAudio() {
       const ctx = initAudioGraph();
       if (!ctx) return null;
@@ -1013,6 +1123,7 @@
         src.connect(ctx.destination);
         src.start(0);
         startAmbientBed();
+        startMusicScore();
         if (!audio.unlocked) {
           audio.unlocked = true;
           console.log(`[Audio] state=${ctx.state}`);
@@ -1033,6 +1144,7 @@
       if (!ctx) return null;
       if (ctx.state === 'suspended') ctx.resume().catch(() => {});
       if (!audio.ambientStarted) startAmbientBed();
+      if (!audio.musicStarted) startMusicScore();
       return ctx;
     }
 
@@ -4780,9 +4892,11 @@
           try { await ctx.resume(); } catch {}
         }
         startAmbientBed();
+        startMusicScore();
         const nowT = ctx.currentTime;
         if (audio.master) audio.master.gain.setTargetAtTime(audio.muted ? 0.0001 : 0.7, nowT, 0.04);
         if (audio.ambientGain) audio.ambientGain.gain.setTargetAtTime(audio.muted ? 0.0001 : 0.08, nowT, 0.06);
+        if (audio.musicGain) audio.musicGain.gain.setTargetAtTime(audio.muted ? 0.0001 : 0.28, nowT, 0.08);
         console.log(`[Audio] state=${ctx.state} muted=${audio.muted}`);
         if (!audio.muted) sfx.chime();
       }
