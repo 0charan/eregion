@@ -44,7 +44,11 @@ Strict Rules & Point Budget (MAX 100 POINTS):
   * "clockwork lancer mech" -> body_plan="construct", scale=1.25, head_type="visor", weapon_type="shield_spear", back_type="thrusters", locomotion="stomp", material_style="metallic", feature_note="spinning gyro core, twin thrusters"
   * "phantom shadow assassin" -> body_plan="assassin", scale=0.90, head_type="hood", weapon_type="daggers", back_type="cape", locomotion="prowl", material_style="obsidian", feature_note="crouched stance, dual curved daggers"
   * "a swordsman with long range magic" -> body_plan="knight", scale=1.08, head_type="crest", weapon_type="greatsword", back_type="floating_runes", locomotion="stride", material_style="metallic", feature_note="armored spellblade, orbiting runes"
-- Faithfully reflect the fantasy (e.g., an angry goose has high spd and slow/knockback; a stone golem has high hp and shield/heal; a magic swordsman ALWAYS uses body_plan="knight" with floating_runes, NOT body_plan="mage")."""
+- Faithfully reflect the fantasy and stat intent:
+  * "long range" / "archer" / "sniper" / "bow" -> rng 3..4
+  * "fast" / "swift" / "speed" / "goose" -> spd 8..10
+  * "tank" / "golem" / "shield" / "heavy" -> hp 85..110
+  * "swordsman" / "spellblade" / "samurai" / "paladin" -> ALWAYS body_plan="knight" with weapon_type="greatsword" (and back_type="floating_runes" if magic), NEVER body_plan="mage"."""
 
 RIVAL_THEMES = [
     "an obsidian wyrm that breathes searing ash",
@@ -154,7 +158,8 @@ def _enforce_visual_dna_keywords(
         secondary_color=fallback_sec,
         emissive_color=unit.primary_color,
     )
-    txt = f"{prompt_text} {unit.name} {unit.archetype}".lower()
+    prompt_lower = (prompt_text or "").lower()
+    fallback_lower = f"{unit.name} {unit.archetype}".lower()
     updates: dict = {
         "primary_color": _clean_hex(dna.primary_color, _clean_hex(unit.primary_color, "#D4AF37")),
         "secondary_color": _clean_hex(dna.secondary_color, fallback_sec),
@@ -162,34 +167,51 @@ def _enforce_visual_dna_keywords(
         "scale": max(0.8, min(1.65, float(dna.scale))),
     }
 
-    if any(k in txt for k in ("goose", "swan", "crow", "hawk", "heron", "owl", "phoenix", "bird", "avian", "duck", "eagle")):
+    def _match(keywords: tuple[str, ...]) -> bool:
+        return any(k in prompt_lower for k in keywords) or (not prompt_lower and any(k in fallback_lower for k in keywords))
+
+    def _match_any(keywords: tuple[str, ...]) -> bool:
+        return any(k in prompt_lower or k in fallback_lower for k in keywords)
+
+    # Check player's explicit prompt FIRST so Gemini's invented flavor name cannot hijack the rig
+    if _match(("goose", "swan", "crow", "hawk", "heron", "owl", "phoenix", "bird", "avian", "duck", "eagle")):
         updates.update(body_plan="avian", scale=min(0.95, updates["scale"]), head_type="beak", back_type="wings", locomotion="flap", material_style="organic")
-        if ("goose" in txt or "duck" in txt) and updates["secondary_color"] == "#94A3B8":
+        if ("goose" in prompt_lower or "duck" in prompt_lower) and updates["secondary_color"] == "#94A3B8":
             updates["secondary_color"] = "#FF7A1A"
-        if "goose" in txt or "duck" in txt:
+        if "goose" in prompt_lower or "duck" in prompt_lower:
             updates["feature_note"] = "flapping angry wings, orange beak"
-    elif any(k in txt for k in ("golem", "colossus", "boulder", "rock", "gargoyle", "titan", "basalt", "stone")):
+    elif _match(("golem", "colossus", "boulder", "rock", "gargoyle", "titan", "basalt", "stone")):
         updates.update(body_plan="golem", scale=max(1.45, updates["scale"]), back_type="spikes", locomotion="stomp", material_style="stone")
         if dna.head_type == "visor":
             updates["head_type"] = "crown"
-    elif any(k in txt for k in ("dragon", "wyrm", "snake", "cobra", "hydra", "leviathan", "serpent")):
+    elif _match(("dragon", "wyrm", "snake", "cobra", "hydra", "leviathan", "serpent")):
         updates.update(body_plan="serpent", scale=max(1.15, updates["scale"]), head_type="jaws", locomotion="slither")
-        if "dragon" in txt or "wyrm" in txt:
+        if "dragon" in prompt_lower or "wyrm" in prompt_lower:
             updates["back_type"] = "wings"
-    elif any(k in txt for k in ("wolf", "hound", "tiger", "lion", "panther", "bear", "boar", "stag", "fox", "cat", "beast")):
+    elif _match(("wolf", "hound", "tiger", "lion", "panther", "bear", "boar", "stag", "fox", "cat", "beast")):
         updates.update(body_plan="quadruped", head_type="jaws", weapon_type="claws", back_type="tail", locomotion="prowl", material_style="organic")
-    elif any(k in txt for k in ("ghost", "wraith", "specter", "lich", "reaper", "banshee", "shade", "spirit")):
+    elif _match(("ghost", "wraith", "specter", "lich", "reaper", "banshee", "shade", "spirit")):
         updates.update(body_plan="wraith", head_type="skull", back_type="floating_runes", locomotion="hover", material_style="ethereal")
-    elif any(k in txt for k in ("mech", "robot", "clockwork", "automaton", "turret", "drone", "cyborg", "construct")):
+    elif _match(("mech", "robot", "clockwork", "automaton", "turret", "drone", "cyborg", "construct")):
         updates.update(body_plan="construct", scale=max(1.18, updates["scale"]), head_type="visor", back_type="thrusters", locomotion="stomp", material_style="metallic")
-    elif any(k in txt for k in ("swordsman", "sword", "blade", "spellblade", "paladin", "samurai", "knight", "warrior", "fighter", "duelist", "gladiator", "fencer", "katana", "lancer", "warden")):
+    elif _match(("archer", "ranger", "sniper", "bow", "hunter", "marksman")):
+        updates.update(body_plan="assassin", scale=min(0.96, updates["scale"]), head_type="hood", weapon_type="bow", back_type="cape", locomotion="prowl")
+    elif _match(("barbarian", "berserker", "viking", "brute", "hammer", "axe")):
+        updates.update(body_plan="golem", scale=max(1.22, updates["scale"]), head_type="horned_helm", weapon_type="hammer", locomotion="stomp")
+    elif _match(("swordsman", "sword", "blade", "spellblade", "paladin", "samurai", "knight", "warrior", "fighter", "duelist", "gladiator", "fencer", "katana", "lancer", "warden")):
         updates.update(body_plan="knight", head_type="crest", weapon_type="greatsword", locomotion="stride", material_style="metallic")
-        if any(m in txt for m in ("magic", "spell", "rune", "arcane", "frost", "fire", "ice", "flame", "mana", "enchant", "long range")):
+        if _match_any(("magic", "spell", "rune", "arcane", "frost", "fire", "ice", "flame", "mana", "enchant", "long range")):
             updates["back_type"] = "floating_runes"
-    elif any(k in txt for k in ("assassin", "rogue", "ninja", "thief", "shadow")):
+    elif _match(("assassin", "rogue", "ninja", "thief", "shadow")):
         updates.update(body_plan="assassin", scale=min(0.95, updates["scale"]), head_type="hood", weapon_type="daggers", back_type="cape", locomotion="prowl")
-    elif any(k in txt for k in ("mage", "wizard", "sorcerer", "pyro", "cleric", "monk", "warlock")):
+    elif _match(("mage", "wizard", "sorcerer", "pyro", "cleric", "monk", "warlock")):
         updates.update(body_plan="mage", head_type="halo", weapon_type="staff", back_type="floating_runes", locomotion="hover")
+    elif _match_any(("goose", "bird", "avian")):
+        updates.update(body_plan="avian", head_type="beak", back_type="wings", locomotion="flap")
+    elif _match_any(("golem", "gargoyle", "colossus")):
+        updates.update(body_plan="golem", scale=max(1.4, updates["scale"]), locomotion="stomp", material_style="stone")
+    elif _match_any(("dragon", "wyrm", "serpent")):
+        updates.update(body_plan="serpent", head_type="jaws", locomotion="slither")
 
     return dna.model_copy(update=updates)
 
@@ -254,7 +276,7 @@ def compile_unit(prompt: str, client: Optional[genai.Client] = None) -> Validati
         system_instruction=FORGE_SYSTEM_PROMPT,
         response_mime_type="application/json",
         response_schema=Unit,
-        temperature=0.85,
+        temperature=0.35,
     )
 
     def _invoke():

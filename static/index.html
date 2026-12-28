@@ -838,6 +838,8 @@
     const RING_START_TIME = 18.0;
     const RING_SHRINK_DUR = 25.0;
     const RING_MIN_RADIUS = 4.2;
+    const FEVER_TIME = 45.0;
+    const ROUND_MAX_TIME = 60.0;
 
     const PRESETS = [
       {
@@ -3023,6 +3025,7 @@
       koTimer: 0,
       pendingWinner: null,
       ringActive: false,
+      feverActive: false,
       ringRadius: 15.0,
       ringCenter: { x: 0, z: 0 },
       ringNextTarget: { x: 4.5, z: -4.2 },
@@ -3110,6 +3113,7 @@
       fireRimMesh.visible = false;
       ringEyeMarker.visible = false;
       state.ringActive = false;
+      state.feverActive = false;
       state.ringRadius = 15.0;
       state.ringCenter = { x: 0, z: 0 };
       state.ringNextTarget = { x: 4.5, z: -4.2 };
@@ -3294,10 +3298,10 @@
     function updateHeader() {
       const rivalLabel = state.mode === 'pvp' ? 'P2' : 'Rival';
       document.getElementById('score-pill').textContent = `Round ${state.round} of 3 · You ${state.score.p1} — ${state.score.p2} ${rivalLabel}`;
-      const secs = Math.floor(state.roundTime);
+      const rem = Math.max(0, Math.ceil(ROUND_MAX_TIME - state.roundTime));
       const tPill = document.getElementById('timer-pill');
-      tPill.textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-      tPill.classList.toggle('fire', state.ringActive);
+      tPill.textContent = `${Math.floor(rem / 60)}:${String(rem % 60).padStart(2, '0')}`;
+      tPill.classList.toggle('fire', state.ringActive || rem <= 15);
     }
 
     function announce(txt, danger = false) {
@@ -3487,7 +3491,7 @@
         spawnFloatingText(target.x, 2.5, target.z, 'DODGED!', '#56B4E9');
         return;
       }
-      let dmg = Math.round(rawDmg);
+      let dmg = Math.round(rawDmg * (state.feverActive ? 1.5 : 1.0));
       let absorbed = 0;
       if (target.shield > 0) {
         absorbed = Math.min(target.shield, dmg);
@@ -4111,25 +4115,50 @@
         }
       }
 
-      // League Power Flowers
-      for (const fl of powerFlowers) {
-        if (fl.cooldown <= 0 && Math.hypot(f.x - fl.x, f.z - fl.z) < 1.45) {
-          fl.cooldown = 14.0;
-          const boost = fl.boost || 1;
-          const heal = Math.min(f.maxHp - f.hp, Math.round(65 * boost));
-          f.hp += heal; f.sustained += heal;
-          f.shield = Math.min(180, f.shield + Math.round(30 * boost));
-          f.mana = Math.min(100, f.mana + 25);
-          f.eCd = Math.max(0, f.eCd - 2.5);
-          f.dashCd = Math.max(0, f.dashCd - 2.5);
-          sfx.heal();
-          spawnShockwave(fl.x, fl.z, 0x2fb98a, 2.4, 0.38);
-          spawnFloatingText(f.x, 2.6, f.z, `+${heal} HP`, '#2FB98A');
+      // League Power Flowers (disabled during Obsidian Fever sudden death)
+      if (!state.feverActive) {
+        for (const fl of powerFlowers) {
+          if (fl.cooldown <= 0 && Math.hypot(f.x - fl.x, f.z - fl.z) < 1.45) {
+            fl.cooldown = 14.0;
+            const boost = fl.boost || 1;
+            const heal = Math.min(f.maxHp - f.hp, Math.round(65 * boost));
+            f.hp += heal; f.sustained += heal;
+            f.shield = Math.min(180, f.shield + Math.round(30 * boost));
+            f.mana = Math.min(100, f.mana + 25);
+            f.eCd = Math.max(0, f.eCd - 2.5);
+            f.dashCd = Math.max(0, f.dashCd - 2.5);
+            sfx.heal();
+            spawnShockwave(fl.x, fl.z, 0x2fb98a, 2.4, 0.38);
+            spawnFloatingText(f.x, 2.6, f.z, `+${heal} HP`, '#2FB98A');
+          }
         }
       }
     }
 
     function updateObjectives(dt) {
+      // Obsidian Fever Sudden Death (45s) & Hard Round Cap (60s)
+      if (!state.feverActive && state.roundTime >= FEVER_TIME) {
+        state.feverActive = true;
+        announce('OBSIDIAN FEVER — 15s LEFT! (1.5× DMG)', true);
+        sfx.horn();
+      }
+      if (state.roundTime >= ROUND_MAX_TIME && state.phase === 'combat') {
+        const p1 = state.fighters.p1, p2 = state.fighters.p2;
+        const p1Pct = p1 ? p1.hp / p1.maxHp : 0;
+        const p2Pct = p2 ? p2.hp / p2.maxHp : 0;
+        const winner = p1Pct !== p2Pct
+          ? (p1Pct > p2Pct ? 'p1' : 'p2')
+          : ((p1 && p2 && p1.damageDealt >= p2.damageDealt) ? 'p1' : 'p2');
+        state.pendingWinner = winner;
+        state.phase = 'ko_slowmo';
+        state.koTimer = 0.65;
+        sfx.ultBoom();
+        const cd = document.getElementById('countdown-banner');
+        cd.textContent = 'TIME UP!';
+        cd.classList.add('show');
+        return;
+      }
+
       // Moving Safe Zone (Shifting Ring of Fire never stalls at center)
       if (!state.ringActive && state.roundTime >= RING_START_TIME) {
         state.ringActive = true;
